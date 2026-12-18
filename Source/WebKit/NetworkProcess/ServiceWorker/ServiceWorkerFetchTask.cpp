@@ -155,6 +155,7 @@ ServiceWorkerFetchTask::ServiceWorkerFetchTask(WebSWServerConnection& swServerCo
         protect(loader.networkLoadChecker())->applyCredentialsPolicy(parameters.request, parameters.storedCredentialsPolicy);
         m_preloader = ServiceWorkerNavigationPreloader::create(*session, WTF::move(parameters), registration.navigationPreloadState(), loader.shouldCaptureExtraNetworkLoadMetrics());
         session->addNavigationPreloaderTask(*this);
+        m_serviceWorkerCanTakePreloader = loader.parameters().options.mode == FetchOptions::Mode::Navigate && isNavigationRequest(loader.parameters().options.destination);
 
         protect(m_preloader)->waitForResponse([weakThis = WeakPtr { *this }] {
             if (RefPtr protectedThis = weakThis.get())
@@ -295,7 +296,7 @@ void ServiceWorkerFetchTask::processRedirectResponse(ResourceResponse&& response
 
 void ServiceWorkerFetchTask::didReceiveResponse(WebCore::ResourceResponse&& response, const URL& firstResponseURL, bool needsContinueDidReceiveResponseMessage)
 {
-    if (m_preloader && !m_preloader->isServiceWorkerNavigationPreloadEnabled())
+    if (m_preloader && !shouldKeepPreloaderForServiceWorker())
         cancelPreloadIfNecessary();
 
     if (auto* loader = m_loader.get())
@@ -411,9 +412,9 @@ void ServiceWorkerFetchTask::didFinish(const NetworkLoadMetrics& networkLoadMetr
 
     sendToClient(Messages::WebResourceLoader::DidFinishResourceLoad { networkLoadMetrics });
 
-    // The fetch event may still read preloadResponse in waitUntil(), so the service worker context connection keeps the preload until the worker takes or cancels it.
+    // The fetch event may still read preloadResponse or call fetch(event.request) in waitUntil(), so the service worker context connection keeps the preload until the worker takes or cancels it.
     RefPtr serviceWorkerConnection = m_serviceWorkerConnection;
-    if (m_preloader && m_preloader->isServiceWorkerNavigationPreloadEnabled() && m_preloader->error().isNull() && !m_isLoadingFromPreloader && serviceWorkerConnection) {
+    if (shouldKeepPreloaderForServiceWorker() && m_preloader->error().isNull() && !m_isLoadingFromPreloader && serviceWorkerConnection) {
         if (CheckedPtr session = this->session())
             session->removeNavigationPreloaderTask(*this);
         serviceWorkerConnection->addNavigationPreload(*m_serverConnectionIdentifier, *m_serviceWorkerIdentifier, m_fetchIdentifier, m_preloader.releaseNonNull());
@@ -692,6 +693,11 @@ void ServiceWorkerFetchTask::loadBodyFromPreloader()
         }
         protectedThis->didReceiveDataFromPreloader(chunk.releaseNonNull());
     });
+}
+
+bool ServiceWorkerFetchTask::shouldKeepPreloaderForServiceWorker() const
+{
+    return m_preloader && (m_preloader->isServiceWorkerNavigationPreloadEnabled() || m_serviceWorkerCanTakePreloader);
 }
 
 void ServiceWorkerFetchTask::cancelPreloadIfNecessary()

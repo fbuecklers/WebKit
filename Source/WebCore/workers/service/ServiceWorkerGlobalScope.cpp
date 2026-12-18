@@ -333,7 +333,7 @@ void ServiceWorkerGlobalScope::removeFetchTask(FetchKey key)
     if (!event)
         return;
 
-    // The fetch event may still read preloadResponse in waitUntil() after respondWith() settled.
+    // The fetch event may still read preloadResponse or call fetch(event.request) in waitUntil() after respondWith() settled.
     if (event->pendingPromiseCount()) {
         m_navigationPreloadFetchEvents.add(key, event.releaseNonNull());
         return;

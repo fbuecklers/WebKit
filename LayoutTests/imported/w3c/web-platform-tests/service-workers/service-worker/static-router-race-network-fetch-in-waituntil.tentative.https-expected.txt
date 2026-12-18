@@ -1,0 +1,4 @@
+
+PASS fetch(event.request) in waitUntil(), started before respondWith(), reuses the race network request
+PASS fetch(event.request) in waitUntil(), started after respondWith(), reuses the race network request
+

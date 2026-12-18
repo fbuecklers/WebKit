@@ -128,6 +128,7 @@ private:
     void loadResponseFromPreloader();
     void loadBodyFromPreloader();
     void cancelPreloadIfNecessary();
+    bool shouldKeepPreloaderForServiceWorker() const;
     NetworkSession* session();
     void preloadResponseIsReady();
 
@@ -159,6 +160,7 @@ private:
     bool m_isDone { false };
     bool m_shouldSoftUpdate { false };
     bool m_isLoadingFromPreloader { false };
+    bool m_serviceWorkerCanTakePreloader { false };
     std::optional<WebCore::DOMCacheEngine::Record> m_cacheRecord;
 };
 
