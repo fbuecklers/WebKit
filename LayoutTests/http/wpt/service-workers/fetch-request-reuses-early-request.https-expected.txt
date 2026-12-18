@@ -1,0 +1,18 @@
+
+PASS iframe, rule none, cold worker, fetch in waitUntil() before respondWith()
+PASS iframe, rule none, cold worker, fetch in waitUntil() after respondWith()
+PASS iframe, rule none, warm worker, fetch in waitUntil() before respondWith()
+PASS iframe, rule none, warm worker, fetch in waitUntil() after respondWith()
+PASS iframe, rule race, cold worker, fetch in waitUntil() before respondWith()
+PASS iframe, rule race, cold worker, fetch in waitUntil() after respondWith()
+PASS iframe, rule race, warm worker, fetch in waitUntil() before respondWith()
+PASS iframe, rule race, warm worker, fetch in waitUntil() after respondWith()
+PASS window, rule none, cold worker, fetch in waitUntil() before respondWith()
+PASS window, rule none, cold worker, fetch in waitUntil() after respondWith()
+PASS window, rule none, warm worker, fetch in waitUntil() before respondWith()
+PASS window, rule none, warm worker, fetch in waitUntil() after respondWith()
+PASS window, rule race, cold worker, fetch in waitUntil() before respondWith()
+PASS window, rule race, cold worker, fetch in waitUntil() after respondWith()
+PASS window, rule race, warm worker, fetch in waitUntil() before respondWith()
+PASS window, rule race, warm worker, fetch in waitUntil() after respondWith()
+

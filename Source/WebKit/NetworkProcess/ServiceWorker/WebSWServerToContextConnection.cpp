@@ -498,7 +498,7 @@ void WebSWServerToContextConnection::addNavigationPreload(WebCore::SWServerConne
 {
     Ref protectedPreloader = preloader;
     m_navigationPreloads.set(fetchIdentifier, WTF::move(preloader));
-    if (protectedPreloader->didReceiveResponseOrError())
+    if (!protectedPreloader->isServiceWorkerNavigationPreloadEnabled() || protectedPreloader->didReceiveResponseOrError())
         return;
 
     // The fetch task that waited for the response is gone, so tell the service worker from here.

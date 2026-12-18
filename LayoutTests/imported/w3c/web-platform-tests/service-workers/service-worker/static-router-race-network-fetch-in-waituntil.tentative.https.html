@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Static routing: fetch(event.request) in waitUntil() reuses the race network request after the fetch handler responds</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="resources/test-helpers.sub.js"></script>
+<body>
+<script>
+const SCOPE = 'resources/static-router-race-network-fetch-in-waituntil.py';
+const SW_SRC = 'resources/static-router-race-network-fetch-in-waituntil-sw.js';
+
+for (const order of ['fetch-first', 'respond-first']) {
+  promise_test(async t => {
+    const registration = await service_worker_unregister_and_register(t, SW_SRC, SCOPE);
+    t.add_cleanup(() => registration.unregister());
+    await wait_for_state(t, registration.installing, 'activated');
+
+    const key = token();
+    const frame = await with_iframe(`${SCOPE}?key=${key}&order=${order}`);
+    t.add_cleanup(() => frame.remove());
+    assert_equals(frame.contentDocument.body.textContent, 'cache', 'the fetch handler response wins the race');
+
+    const outcome = await (await frame.contentWindow.fetch(`${SCOPE}?outcome&key=${key}`)).json();
+    assert_equals(outcome.error, undefined, 'fetch(event.request) succeeds');
+    assert_equals(outcome.text, 'network', 'fetch(event.request) gets the network response');
+    const count = await (await fetch(`${SCOPE}?read&key=${key}`, {cache: 'no-store'})).json();
+    assert_equals(count, 1, 'requests at the server');
+  }, `fetch(event.request) in waitUntil(), ${order === 'fetch-first' ? 'started before' : 'started after'} respondWith(), reuses the race network request`);
+}
+</script>
+</body>

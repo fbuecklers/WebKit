@@ -220,11 +220,12 @@ void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& gl
         DOMPromise::create(jsDOMGlobalObject, *promise),
     };
     auto event = FetchEvent::create(*globalScope.globalObject(), eventNames().fetchEvent, WTF::move(init), Event::IsTrusted::Yes);
-    if (isServiceWorkerNavigationPreloadEnabled) {
-        // addFetchEvent() may resolve preloadResponse right away, which needs the identifier.
+    // addFetchEvent() may resolve preloadResponse right away, which needs the identifier.
+    if (isServiceWorkerNavigationPreloadEnabled)
         event->setNavigationPreloadIdentifier(fetchIdentifier);
+    // Without navigation preload, fetch(event.request) may still take over a race or cold start preload until the fetch event completes.
+    if (isServiceWorkerNavigationPreloadEnabled || isNavigation)
         globalScope.addFetchEvent({ connectionIdentifier, fetchIdentifier }, event.get());
-    }
 
     CertificateInfo certificateInfo = globalScope.certificateInfo();
 

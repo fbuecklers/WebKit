@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>fetch(event.request) in waitUntil() reuses the race or cold start request after respondWith()</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<script>
+const handler = 'resources/fetch-request-reuses-early-request.py';
+
+async function openContext(t, context, url) {
+  if (context === 'iframe') {
+    const frame = await with_iframe(url);
+    t.add_cleanup(() => frame.remove());
+    return frame.contentWindow;
+  }
+  const win = window.open(url);
+  t.add_cleanup(() => win.close());
+  return win;
+}
+
+async function waitForPage(t, win) {
+  for (let i = 0; i < 100; i++) {
+    if (win.document.readyState === 'complete' && win.document.body?.textContent)
+      return win.document.body.textContent;
+    await new Promise(resolve => t.step_timeout(resolve, 50));
+  }
+  return 'timeout';
+}
+
+for (const context of ['iframe', 'window']) {
+for (const rule of ['none', 'race']) {
+for (const state of ['cold', 'warm']) {
+for (const order of ['fetch-first', 'respond-first']) {
+  promise_test(async t => {
+    const registration = await service_worker_unregister_and_register(
+        t, `resources/fetch-request-reuses-early-request-worker.js?rule=${rule}`, handler);
+    t.add_cleanup(() => registration.unregister());
+    await wait_for_state(t, registration.installing, 'activated');
+    if (state === 'cold')
+      await internals.terminateServiceWorker(registration.active);
+
+    const key = token();
+    const win = await openContext(t, context, `${handler}?key=${key}&order=${order}`);
+    assert_equals(await waitForPage(t, win), 'cache', 'the fetch handler response is shown');
+    const outcome = await (await win.fetch(`${handler}?outcome&key=${key}`)).json();
+    assert_equals(outcome.fetch, 'ok', `fetch(event.request) succeeds: ${outcome.message ?? ''}`);
+    assert_equals(outcome.body, 'network', 'fetch(event.request) gets the network response');
+    const count = await (await fetch(`${handler}?read&key=${key}`, {cache: 'no-store'})).json();
+    assert_equals(count, 1, 'requests at the server');
+  }, `${context}, rule ${rule}, ${state} worker, fetch in waitUntil() ${order === 'fetch-first' ? 'before' : 'after'} respondWith()`);
+}
+}
+}
+}
+</script>
